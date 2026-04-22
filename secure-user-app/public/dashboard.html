@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户中心</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div class="max-w-4xl mx-auto py-12 px-6">
+    <!-- 头部 -->
+    <div class="flex justify-between items-center mb-10">
+        <div>
+            <h1 class="text-4xl font-bold text-gray-800">欢迎回来，<span id="username" class="text-blue-600"></span></h1>
+            <p class="text-gray-500 mt-1">今天也要开心哦～</p>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="bg-white px-6 py-3 rounded-3xl shadow flex items-center gap-3">
+                <span class="text-2xl">💎</span>
+                <div>
+                    <span class="text-sm text-gray-500">当前积分</span>
+                    <div id="points" class="text-3xl font-bold text-yellow-600">0</div>
+                </div>
+            </div>
+            <button onclick="logout()"
+                    class="px-6 py-3 bg-red-100 hover:bg-red-200 text-red-700 rounded-3xl font-medium transition">
+                退出登录
+            </button>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <!-- 签到卡片 -->
+        <div class="bg-white rounded-3xl shadow p-8">
+            <h2 class="text-2xl font-semibold mb-6 flex items-center gap-3">
+                <span class="text-4xl">📅</span> 每日签到
+            </h2>
+            <button id="checkinBtn"
+                    onclick="checkin()"
+                    class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-6 rounded-3xl text-2xl font-bold hover:scale-105 transition">
+                点击签到 +100 积分
+            </button>
+            <p id="checkinTip" class="text-center text-sm text-gray-500 mt-4"></p>
+        </div>
+
+        <!-- 修改生日 -->
+        <div class="bg-white rounded-3xl shadow p-8">
+            <h2 class="text-2xl font-semibold mb-6">修改生日</h2>
+            <div class="flex gap-4">
+                <input id="birthdayInput" type="date"
+                       class="flex-1 px-6 py-4 border border-gray-300 rounded-3xl focus:outline-none focus:border-blue-500">
+                <button onclick="updateBirthday()"
+                        class="px-10 bg-blue-600 text-white rounded-3xl font-medium hover:bg-blue-700">
+                    保存
+                </button>
+            </div>
+        </div>
+
+        <!-- 修改密码 -->
+        <div class="bg-white rounded-3xl shadow p-8 md:col-span-2">
+            <h2 class="text-2xl font-semibold mb-6">修改密码</h2>
+            <form id="pwForm" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                    <label class="block text-sm mb-2">原密码</label>
+                    <input id="oldPass" type="password" required class="w-full px-5 py-4 border rounded-3xl">
+                </div>
+                <div>
+                    <label class="block text-sm mb-2">新密码</label>
+                    <input id="newPass" type="password" required class="w-full px-5 py-4 border rounded-3xl">
+                </div>
+                <div>
+                    <label class="block text-sm mb-2">重复新密码</label>
+                    <input id="confirmPass" type="password" required class="w-full px-5 py-4 border rounded-3xl">
+                    <button type="button" onclick="changePassword()"
+                            class="mt-4 w-full bg-green-600 text-white py-4 rounded-3xl font-medium">
+                        确认修改密码
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    const token = localStorage.getItem('token');
+    if (!token) {
+        alert('请先登录');
+        window.location.href = '/login';
+    }
+
+    // 加载用户信息
+    async function loadProfile() {
+        const res = await fetch('/api/profile', {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) {
+            localStorage.removeItem('token');
+            window.location.href = '/login';
+            return;
+        }
+        const user = await res.json();
+        document.getElementById('username').textContent = user.username;
+        document.getElementById('points').textContent = user.points;
+        if (user.birthday) {
+            document.getElementById('birthdayInput').value = user.birthday.split('T')[0];
+        }
+    }
+
+    // 签到
+    async function checkin() {
+        const res = await fetch('/api/checkin', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`
+            }
+        });
+        const data = await res.json();
+        alert(data.msg);
+        if (res.ok) {
+            document.getElementById('points').textContent = data.points;
+        }
+    }
+
+    // 修改生日
+    async function updateBirthday() {
+        const birthday = document.getElementById('birthdayInput').value;
+        if (!birthday) return alert('请选择生日');
+        const res = await fetch('/api/update-birthday', {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ birthday })
+        });
+        const data = await res.json();
+        alert(data.msg);
+    }
+
+    // 修改密码
+    async function changePassword() {
+        const oldPass = document.getElementById('oldPass').value;
+        const newPass = document.getElementById('newPass').value;
+        const confirmPass = document.getElementById('confirmPass').value;
+
+        if (newPass !== confirmPass) return alert('两次新密码不一致');
+
+        const res = await fetch('/api/change-password', {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ oldPassword: oldPass, newPassword: newPass, confirmPassword: confirmPass })
+        });
+        const data = await res.json();
+        alert(data.msg);
+        if (res.ok) {
+            document.getElementById('pwForm').reset();
+        }
+    }
+
+    function logout() {
+        localStorage.removeItem('token');
+        window.location.href = '/login';
+    }
+
+    // 初始化
+    window.onload = loadProfile;
+</script>
+</body>
+</html>

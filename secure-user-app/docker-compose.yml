@@ -1,0 +1,35 @@
+version: '3.8'
+
+# services：定义项目中需要启动的所有服务（容器）
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: mongo
+    restart: always
+    # 数据持久化卷映射
+    # 把容器内的 /data/db 目录挂载到 docker 管理的命名卷 mongo-data
+    # 这样即使容器删除或重建，数据库数据也不会丢失
+    volumes:
+      - mongo-data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: userauthdb
+
+  # 服务名称：app
+  app:
+    # 从当前目录的 Dockerfile 构建镜像
+    build: .
+    container_name: user-app
+    restart: always
+    # 端口映射：主机 3000 → 容器内 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - mongo
+    # 从 .env 文件读取环境变量并注入到容器中
+    env_file:
+      - .env
+
+# volumes：定义命名卷
+# 这里声明了一个名为 mongo-data 的卷
+volumes:
+  mongo-data:
